@@ -1,0 +1,61 @@
+CONTRACT FOR THE SALE OF MILLING WHEAT
+
+Contract No.: SAMPLE-WHT-001
+Date: 15 January 2027
+
+(Fictional document for demonstration only. Not legal advice.)
+
+BETWEEN
+
+  SELLER: Example Grain Exports Ltd.
+  BUYER:  Sample Flour Mills Ltd.
+
+The Seller agrees to sell and the Buyer agrees to buy the goods described below
+on the following terms.
+
+
+1. GOODS
+   Milling wheat, in bulk, fit for human consumption.
+
+2. QUANTITY
+   1,000 (one thousand) metric tonnes.
+
+3. PRICE
+   USD 250.00 per metric tonne, for a total contract value of USD 250,000.00.
+
+4. DELIVERY
+   The Seller shall deliver the full quantity to the Buyer at the agreed
+   discharge port no later than 31 March 2027.
+
+5. LATE DELIVERY
+   If delivery takes place after the date in Clause 4, the Seller shall pay the
+   Buyer a penalty of 0.5% of the total contract value for each calendar day of
+   delay.
+
+6. QUALITY
+   6.1 Moisture content shall not exceed 13.5%.
+   6.2 If moisture exceeds this limit, the price shall be reduced by 1.5% for
+       each percentage point of excess, with fractions in proportion.
+
+7. INSPECTION
+   Quality and weight shall be determined by an independent inspector at the
+   discharge port. The inspector's certificate shall be final and binding.
+
+8. PAYMENT
+   The Buyer shall pay by bank transfer within 10 days of receiving the invoice,
+   bill of lading and inspection certificate.
+
+9. FORCE MAJEURE
+   Neither party is liable for delay or failure to perform caused by war, flood
+   or earthquake. The affected party shall notify the other in writing within
+   7 days of the event.
+
+10. DISPUTES
+    Any dispute arising from this contract shall be settled by arbitration.
+
+
+SIGNED
+
+  For the Seller: ______________________     Date: ______________
+
+  For the Buyer:  ______________________     Date: ______________

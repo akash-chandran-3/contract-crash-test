@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract Crash Test</title>
+<link rel="icon" href="data:,">
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+  integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous"></script>
+<style>
+:root { color-scheme: light; --page: #f3f4f1; --surface: #fff; --ink: #191919; --muted: #5c5f5a; --line: #dcded8; --series: #257de0; --accent: #16324f; --bad: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1060px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 6px; }
+h2 { font-size: 1.2rem; margin: 0 0 4px; }
+h3 { font-size: 1rem; margin: 28px 0 8px; }
+p { margin: 0 0 14px; max-width: 70ch; }
+.muted, .note { color: var(--muted); }
+.note { font-size: .85rem; margin: 4px 0 0; overflow-wrap: anywhere; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 22px; margin-top: 18px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px 22px; margin: 18px 0; }
+label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; }
+input, textarea, button { font: inherit; }
+input:not([type=file]), textarea { width: 100%; padding: 8px 10px; border: 1px solid #969a91; border-radius: 5px; background: #fff; color: inherit; }
+input[aria-invalid=true] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+textarea { min-height: 96px; margin-bottom: 12px; }
+button { padding: 9px 16px; border-radius: 5px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+button.quiet { background: none; color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--series); outline-offset: 2px; }
+.error { color: var(--bad); }
+#message:empty, #stale:empty { display: none; }
+#message { margin: 18px 0 0; font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; margin-top: 16px; }
+.stats strong { display: block; font-size: 1.9rem; line-height: 1.2; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .85rem; color: var(--muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart { position: relative; height: 210px; }
+summary { cursor: pointer; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Contract Crash Test</h1>
+  <p class="muted">See what a trade contract could cost the seller when things go wrong, before anyone signs it.</p>
+
+  <section>
+    <h2>1. Load a contract</h2>
+    <p class="muted">Use the sample, or upload a contract for the AI to read. Uploaded text is sent to Groq.</p>
+    <button id="sample">Load sample contract</button>
+    <form id="upload" style="margin-top:20px">
+      <label for="text">Or paste contract text</label>
+      <textarea id="text"></textarea>
+      <div class="row">
+        <label for="file" style="margin:0">Or choose a PDF or .txt file</label>
+        <input type="file" id="file" accept=".pdf,.txt">
+        <button class="quiet" id="extract">Read contract with AI</button>
+      </div>
+    </form>
+  </section>
+
+  <p id="message" role="status"></p>
+
+  <section id="clauses" hidden>
+    <h2>2. Check the clauses</h2>
+    <p class="muted">Correct anything that is wrong. Leave a box empty if the contract says nothing about it.</p>
+    <form id="form" novalidate>
+      <div class="fields" id="fields"></div>
+      <div class="row">
+        <button id="confirm">Confirm clauses</button>
+        <button type="button" id="run" disabled>Run crash test</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="results" hidden>
+    <h2 tabindex="-1" id="results-title">3. Crash test results</h2>
+    <p class="error" id="stale" role="status"></p>
+    <p class="muted" id="basis"></p>
+    <div class="stats" id="stats"></div>
+
+    <div id="compare" hidden>
+      <h3>Before and after your changes</h3>
+      <p class="muted" id="changes"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Measure</th><th class="num">Original contract</th><th class="num">Edited contract</th><th class="num">Change</th></tr></thead>
+        <tbody id="compare-rows"></tbody>
+      </table></div>
+    </div>
+
+    <h3>Average loss per run, by clause</h3>
+    <div class="chart" id="chart-box"><canvas id="chart" role="img" aria-label="Bar chart of average loss by clause. The same figures are in the table below."></canvas></div>
+    <details id="chart-data"><summary>Show as table</summary>
+      <table><thead><tr><th>Clause</th><th class="num">Average loss</th></tr></thead><tbody id="clause-rows"></tbody></table>
+    </details>
+
+    <h3>Five worst cases</h3>
+    <div class="scroll"><table>
+      <thead><tr><th class="num">Loss</th><th>What happened</th><th>Loss by clause</th></tr></thead>
+      <tbody id="worst"></tbody>
+    </table></div>
+
+    <h3>What the contract does not cover</h3>
+    <div id="gaps"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+// Contract text and AI output are untrusted, so everything put in HTML goes through esc().
+const esc = s => String(s).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+
+// [path in the contract JSON, label, input type]
+const FIELDS = [
+  ["commodity", "Commodity", "text"],
+  ["quantity", "Quantity (tonnes)", "number"],
+  ["price", "Price (USD per tonne)", "number"],
+  ["delivery_deadline", "Delivery deadline", "date"],
+  ["late_penalty_pct_per_day", "Late penalty (% of value per day)", "number"],
+  ["penalty_cap", "Penalty cap (max % of value)", "number"],
+  ["quality_spec.moisture_max", "Maximum moisture (%)", "number"],
+  ["quality_spec.discount_pct_per_point", "Wet cargo discount (% per point over)", "number"],
+  ["price_adjustment_clause.threshold_pct", "Price adjusts after a market move of (%)", "number"],
+  ["force_majeure_events", "Force majeure events (comma separated)", "text"],
+];
+const CLAUSES = {
+  late_penalty: "Late penalty", force_majeure: "Port strike not excused",
+  quality_spec: "Moisture quality", price_adjustment: "Fixed price",
+};
+let contractId = null, chart = null;
+let originalRun = null, loads = 0; // first run of the loaded contract is the "before"
+
+$("fields").innerHTML = FIELDS.map(([path, label, type]) => `<div>
+  <label for="${path}">${label}</label>
+  <input id="${path}" type="${type}" ${type === "number" ? 'step="any" min="0"' : ""} aria-describedby="${path}-note">
+  <p class="note" id="${path}-note"></p></div>`).join("");
+
+function say(text, isError = false) {
+  $("message").textContent = text;
+  $("message").className = isError ? "error" : "";
+}
+
+async function api(url, options) {
+  let response;
+  try { response = await fetch(url, options); }
+  catch { throw new Error("Could not reach the server. Is it running?"); }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(typeof body.detail === "string" ? body.detail : "Some clauses need fixing.");
+    if (Array.isArray(body.detail)) error.fields = body.detail.map(d => ({ field: d.loc.slice(2).join("."), message: d.msg }));
+    throw error;
+  }
+  return body;
+}
+
+// Runs an action with its button disabled, and shows any error.
+async function busy(button, text, action) {
+  button.disabled = true;
+  say(text);
+  try { await action(); }
+  catch (error) { say(error.message, true); showErrors(error.fields || []); }
+  finally { button.disabled = button.id === "run" && contractId === null; }
+}
+
+function showErrors(errors) {
+  for (const { field, message } of errors) {
+    // An error on a whole clause is shown on that clause's first input.
+    const path = (FIELDS.find(([p]) => p === field) || FIELDS.find(([p]) => p.startsWith(field.split(".")[0])) || [])[0];
+    if (!path) continue;
+    $(path).setAttribute("aria-invalid", "true");
+    $(path + "-note").textContent = message;
+    $(path + "-note").classList.add("error");
+  }
+}
+
+function clearError(path) {
+  $(path).removeAttribute("aria-invalid");
+  $(path + "-note").classList.remove("error");
+}
+
+function needsConfirming() {
+  contractId = null;
+  $("run").disabled = true;
+  if (!$("results").hidden) $("stale").textContent = "The clauses have changed. Confirm and run again to update these results.";
+}
+
+function fillForm({ contract, notes, errors }) {
+  for (const [path] of FIELDS) {
+    const [top, sub] = path.split(".");
+    let value = contract[top];
+    if (sub) value = (value || {})[sub];
+    $(path).value = Array.isArray(value) ? value.join(", ") : value ?? "";
+    clearError(path);
+    const n = notes[top];
+    $(path + "-note").textContent = !n ? "" : n.confidence === "not_found" ? n.note
+      : `${n.confidence[0].toUpperCase() + n.confidence.slice(1)} confidence. ${n.note}${n.quote ? ` Quote: "${n.quote}"` : ""}`;
+  }
+  $("clauses").hidden = false;
+  originalRun = null;
+  loads++;
+  needsConfirming();
+  showErrors(errors);
+  say(errors.length ? "Some clauses need your input before you can continue." : "Contract loaded. Check the clauses below, then confirm them.", errors.length > 0);
+}
+
+function readForm() {
+  const get = path => {
+    const raw = $(path).value.trim();
+    return raw === "" ? null : $(path).type === "number" ? Number(raw) : raw;
+  };
+  const max = get("quality_spec.moisture_max"), discount = get("quality_spec.discount_pct_per_point");
+  const threshold = get("price_adjustment_clause.threshold_pct");
+  return {
+    commodity: get("commodity") ?? "", quantity: get("quantity"), price: get("price"),
+    delivery_deadline: get("delivery_deadline"),
+    late_penalty_pct_per_day: get("late_penalty_pct_per_day"), penalty_cap: get("penalty_cap"),
+    quality_spec: max === null && discount === null ? null : { moisture_max: max, discount_pct_per_point: discount },
+    price_adjustment_clause: threshold === null ? null : { threshold_pct: threshold },
+    force_majeure_events: (get("force_majeure_events") ?? "").split(",").map(s => s.trim()).filter(Boolean),
+  };
+}
+
+function describe(s) {
+  const parts = [];
+  if (s.delay_days) parts.push(`${s.delay_days} days late`);
+  if (s.port_strike_days) parts.push(`${s.port_strike_days}-day port strike`);
+  parts.push(`market price ${s.price_shock_pct >= 0 ? "up" : "down"} ${Math.abs(s.price_shock_pct).toFixed(0)}%`);
+  parts.push(`moisture ${s.moisture.toFixed(1)}%`);
+  return parts.join(", ");
+}
+
+const describeFix = fix => Object.entries(fix).map(([key, v]) => ({
+  late_penalty_pct_per_day: () => `Set a late penalty of ${v}% per day`,
+  penalty_cap: () => `Cap late penalties at ${v}% of contract value`,
+  force_majeure_events: () => "Add port strikes to force majeure",
+  quality_spec: () => `Agree a ${v.discount_pct_per_point}% discount per point over ${v.moisture_max}% moisture`,
+  price_adjustment_clause: () => `Adjust the price when the market moves over ${v.threshold_pct}%`,
+}[key]())).join(". ");
+
+// Writes each bar's value at its tip.
+const barLabels = { id: "barLabels", afterDatasetsDraw(c) {
+  const { ctx, data } = c;
+  ctx.save();
+  Object.assign(ctx, { fillStyle: "#191919", font: "600 13px system-ui, sans-serif", textBaseline: "middle" });
+  c.getDatasetMeta(0).data.forEach((bar, i) => ctx.fillText(usd(data.datasets[0].data[i]), bar.x + 8, bar.y));
+  ctx.restore();
+} };
+
+function drawChart(rows) {
+  $("clause-rows").innerHTML = rows.map(([k, v]) => `<tr><td>${CLAUSES[k]}</td><td class="num">${usd(v)}</td></tr>`).join("");
+  if (!window.Chart) { $("chart-box").hidden = true; $("chart-data").open = true; return; } // offline: table only
+  chart?.destroy();
+  chart = new Chart($("chart"), {
+    type: "bar",
+    data: { labels: rows.map(([k]) => CLAUSES[k]), datasets: [{ data: rows.map(([, v]) => v), backgroundColor: "#257de0", maxBarThickness: 24, borderRadius: 4 }] },
+    options: {
+      indexAxis: "y", maintainAspectRatio: false, layout: { padding: { right: 72 } },
+      animation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => usd(c.raw) + " average per run" } } },
+      scales: {
+        x: { display: false, beginAtZero: true },
+        y: { grid: { display: false }, border: { color: "#dcded8" }, ticks: { color: "#191919", font: { size: 14 } } },
+      },
+    },
+    plugins: [barLabels],
+  });
+}
+
+function showComparison({ before, after, delta }) {
+  const value = (contract, path) => {
+    const v = path.split(".").reduce((o, k) => o?.[k], contract);
+    return Array.isArray(v) ? v.join(", ") || "none" : v ?? "not set";
+  };
+  const changed = FIELDS.filter(([path]) => value(before.contract, path) !== value(after.contract, path));
+  $("compare").hidden = !changed.length;
+  $("changes").textContent = changed.map(([path, label]) =>
+    `${label}: ${value(before.contract, path)} → ${value(after.contract, path)}`).join("; ");
+  $("compare-rows").innerHTML = [["Average loss", "mean"], ["95th percentile", "p95"], ["Worst case", "worst"]].map(([label, k]) => {
+    const d = delta[k], pct = before[k] ? ` (${Math.abs(d / before[k] * 100).toFixed(0)}%)` : "";
+    const change = Math.round(d) === 0 ? "No change" : `${d < 0 ? "▼" : "▲"} ${usd(Math.abs(d))} ${d < 0 ? "lower" : "higher"}${pct}`;
+    return `<tr><td>${label}</td><td class="num">${usd(before[k])}</td><td class="num">${usd(after[k])}</td><td class="num"><b>${change}</b></td></tr>`;
+  }).join("");
+}
+
+function showResults(r) {
+  $("results").hidden = false; // before drawing: a hidden canvas has no size
+  $("stale").textContent = "";
+  $("basis").textContent = `${r.runs.toLocaleString("en-US")} random scenarios, losses to the seller. How often disruptions happen is an illustrative assumption, not a forecast.`;
+  $("stats").innerHTML = [["Average loss", r.mean], ["95th percentile (1 in 20 runs is worse)", r.p95], ["Worst case", r.worst[0].total_loss]]
+    .map(([label, v]) => `<div><span class="muted">${label}</span><strong>${usd(v)}</strong></div>`).join("");
+  const sorted = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+  drawChart(sorted(r.loss_by_clause));
+  $("worst").innerHTML = r.worst.map(w => `<tr><td class="num"><b>${usd(w.total_loss)}</b></td><td>${esc(describe(w.scenario))}</td>
+    <td>${sorted(w.by_clause).filter(([, v]) => v > 0).map(([k, v]) => `${CLAUSES[k]} ${usd(v)}`).join("<br>")}</td></tr>`).join("");
+  $("gaps").innerHTML = r.gaps.length ? `<div class="scroll"><table>
+    <thead><tr><th>Gap</th><th>Possible fix</th><th class="num">Average exposure</th><th class="num">Worst run</th></tr></thead>
+    <tbody>${r.gaps.map(g => `<tr><td><b>${esc(g.title)}</b><br><span class="muted">${esc(g.scenario)}</span></td>
+      <td>${esc(describeFix(g.suggested_fix))}</td><td class="num">${usd(g.avg_exposure)}</td><td class="num">${usd(g.max_exposure)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Exposure is the loss each fix would avoid. Fixes overlap, so do not add these up.</p>`
+    : "<p>No gaps found among the clauses this tool checks.</p>";
+}
+
+$("sample").onclick = e => busy(e.target, "Loading the sample...", async () => fillForm(await api("/api/sample")));
+
+$("upload").onsubmit = e => {
+  e.preventDefault();
+  busy($("extract"), "Reading the contract. This can take a few seconds...", async () => {
+    const data = new FormData(), file = $("file").files[0], text = $("text").value.trim();
+    if (file && text) throw new Error("Use either the pasted text or the file, not both.");
+    if (!file && !text) throw new Error("Paste some contract text or choose a file first.");
+    file ? data.append("file", file) : data.append("text", text);
+    fillForm(await api("/api/extract", { method: "POST", body: data }));
+  });
+};
+
+$("form").oninput = e => { clearError(e.target.id); $(e.target.id + "-note").textContent = ""; needsConfirming(); };
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  FIELDS.forEach(([path]) => clearError(path));
+  busy($("confirm"), "Saving...", async () => {
+    const contract = readForm(), before = JSON.stringify(contract);
+    const saved = await api("/api/contracts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: `${contract.commodity || "Unnamed"} contract`, contract }) });
+    if (JSON.stringify(readForm()) !== before) return say("The clauses changed while saving. Confirm again.", true);
+    contractId = saved.id;
+    $("run").disabled = false;
+    say("Clauses confirmed. You can run the crash test.");
+  });
+};
+
+$("run").onclick = e => busy(e.target, "Running 5,000 scenarios...", async () => {
+  const id = contractId, load = loads;
+  const result = await api(`/api/contracts/${id}/run`, { method: "POST" });
+  if (load !== loads) return; // another contract was loaded meanwhile
+  originalRun ??= result.run_id;
+  const comparison = await api(`/api/compare?before=${originalRun}&after=${result.run_id}`);
+  if (load !== loads) return;
+  showResults(result);
+  showComparison(comparison);
+  if (id !== contractId) needsConfirming(); // edited while running
+  say("Crash test finished.");
+  $("results-title").focus();
+});
+</script>
+</body>
+</html>

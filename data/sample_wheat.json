@@ -1,0 +1,11 @@
+{
+  "commodity": "Milling wheat",
+  "quantity": 1000,
+  "price": 250,
+  "delivery_deadline": "2027-03-31",
+  "late_penalty_pct_per_day": 0.5,
+  "penalty_cap": null,
+  "quality_spec": { "moisture_max": 13.5, "discount_pct_per_point": 1.5 },
+  "price_adjustment_clause": null,
+  "force_majeure_events": ["war", "flood", "earthquake"]
+}
