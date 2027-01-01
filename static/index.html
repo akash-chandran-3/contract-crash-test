@@ -198,7 +198,9 @@ function fillForm({ contract, notes, errors }) {
     $(path).value = Array.isArray(value) ? value.join(", ") : value ?? "";
     clearError(path);
     const n = notes[top];
+    // The AI gives one note per clause, so a clause can have a note while one of its boxes is empty.
     $(path + "-note").textContent = !n ? "" : n.confidence === "not_found" ? n.note
+      : sub && value == null ? "Not found in the contract."
       : `${n.confidence[0].toUpperCase() + n.confidence.slice(1)} confidence. ${n.note}${n.quote ? ` Quote: "${n.quote}"` : ""}`;
   }
   $("clauses").hidden = false;

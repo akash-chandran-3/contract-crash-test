@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import ROOT, load_sample
+from app.extract import build_note
 from app.main import app
 
 client = TestClient(app)
@@ -69,3 +70,8 @@ def test_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("data", [b"", b"%PDF-broken", b"\xff\xfe\x00"])
 def test_unreadable_upload(data: bytes) -> None:
     assert client.post("/api/extract", files={"file": ("c.pdf", data)}).status_code == 422
+
+
+def test_quote_matches_despite_pdf_ligatures() -> None:
+    raw = {"confidence": "high", "quote": "five hundred"}
+    assert build_note(500, raw, "two thousand \ufb01ve\nhundred tonnes")["confidence"] == "high"

@@ -21,6 +21,15 @@ def test_silent_contract_has_every_gap() -> None:
     assert len(find_gaps(c)) == 5
 
 
+@pytest.mark.parametrize("event, covered", [
+    ("strikes_at_ports", True), ("Strikes or lockouts", True), ("port strike", True),
+    ("strikes by seller's staff", False), ("air strikes", False), ("port closure", False),
+])
+def test_strike_wording(event: str, covered: bool) -> None:
+    c = Contract(**{**load_sample().model_dump(), "force_majeure_events": [event]})
+    assert ("port_strike" in c.force_majeure_events) is covered
+
+
 def test_full_contract_has_none() -> None:
     c = Contract(**{
         **load_sample().model_dump(), "penalty_cap": 5,

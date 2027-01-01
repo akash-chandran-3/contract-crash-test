@@ -9,8 +9,16 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-# General strike wording also covers port strikes, the event the engine simulates.
-STRIKE_ALIASES = {"strike", "strikes", "port_strikes"}
+# Wording such as "strikes at ports" or "strikes or lockouts" covers port strikes, the
+# event the engine simulates. Narrower wording ("strikes by seller's staff") does not.
+STRIKE_WORDS = {"strike", "strikes"}
+STRIKE_FILLER = {"port", "ports", "at", "in", "the", "any", "and", "or", "general",
+                 "labour", "labor", "lockout", "lockouts"}
+
+
+def is_port_strike(slug: str) -> bool:
+    words = set(slug.split("_"))
+    return bool(words & STRIKE_WORDS) and words <= STRIKE_WORDS | STRIKE_FILLER
 
 
 class Strict(BaseModel):
@@ -53,7 +61,7 @@ class Contract(Strict):
         """'Port Strike' and 'port-strike' both become 'port_strike'."""
         slugs = ("_".join(e.lower().replace("-", " ").split()) for e in events)
         return list(dict.fromkeys(
-            "port_strike" if s in STRIKE_ALIASES else s for s in slugs if s
+            "port_strike" if is_port_strike(s) else s for s in slugs if s
         ))
 
     @property

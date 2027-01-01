@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import unicodedata
 from typing import Any
 
 import httpx
@@ -26,7 +27,7 @@ Rules:
 - Never guess. If the contract does not state something, use null (or [] for events) and an empty quote.
 - Do not calculate or convert. If a value uses another unit or currency, use null and say so in the note.
 - Dates are YYYY-MM-DD.
-- If force majeure covers strikes in general or at ports, include "port_strike"."""
+- If force majeure covers strikes in general or at ports, include exactly "port_strike"."""
 
 
 class ExtractionError(Exception):
@@ -81,6 +82,7 @@ def ask_groq(text: str) -> dict[str, Any]:
 
 
 def _plain(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text)  # PDFs often store "fi" as one character
     return " ".join(text.replace("’", "'").replace("“", '"').replace("”", '"').lower().split())
 
 
