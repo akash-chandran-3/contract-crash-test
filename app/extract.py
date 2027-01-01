@@ -25,6 +25,7 @@ Return one JSON object with two keys:
 {{"confidence": "high" | "medium" | "low", "quote": exact words copied from the contract, "note": short comment}}
 Rules:
 - Never guess. If the contract does not state something, use null (or [] for events) and an empty quote.
+- Each quote is one short, unbroken passage copied word for word. Never shorten it with "..." or join separate passages.
 - Do not calculate or convert. If a value uses another unit or currency, use null and say so in the note.
 - Dates are YYYY-MM-DD.
 - If force majeure covers strikes in general or at ports, include exactly "port_strike"."""
